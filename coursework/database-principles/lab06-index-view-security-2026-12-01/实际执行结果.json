@@ -1,0 +1,3052 @@
+[
+  {
+    "id": "a01",
+    "title": "准备 导入后核对",
+    "sql": "SELECT VERSION() AS version, CURRENT_USER() AS account; SELECT 'student_info' AS object_name,COUNT(*) AS rows_count FROM student_info UNION ALL SELECT 'curriculum',COUNT(*) FROM curriculum UNION ALL SELECT 'grade',COUNT(*) FROM grade;",
+    "note": "教师SQL导入后学生8行、课程5行、成绩15行。使用独立本机实验实例，原系统服务和已有数据库不改动。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "version",
+          "account"
+        ],
+        "rows": [
+          [
+            "8.4.11",
+            "root@localhost"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT VERSION() AS version, CURRENT_USER() AS account "
+      },
+      {
+        "columns": [
+          "object_name",
+          "rows_count"
+        ],
+        "rows": [
+          [
+            "student_info",
+            "8"
+          ],
+          [
+            "curriculum",
+            "5"
+          ],
+          [
+            "grade",
+            "15"
+          ]
+        ],
+        "row_count": 3,
+        "statement": "SELECT 'student_info' AS object_name,COUNT(*) AS rows_count FROM student_info UNION ALL SELECT 'curriculum',COUNT(*) FROM curriculum UNION ALL SELECT 'grade',COUNT(*) FROM grade"
+      }
+    ]
+  },
+  {
+    "id": "d01",
+    "title": "1-1 更新前定位英语低分",
+    "sql": "SELECT g.s_id,c.c_name,g.score FROM grade g JOIN curriculum c ON g.c_id=c.c_id WHERE c.c_name='english' AND g.score<80;",
+    "note": "只有0002的英语79分符合条件，预计更新1行。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "s_id",
+          "c_name",
+          "score"
+        ],
+        "rows": [
+          [
+            "0002",
+            "english",
+            "79"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT g.s_id,c.c_name,g.score FROM grade g JOIN curriculum c ON g.c_id=c.c_id WHERE c.c_name='english' AND g.score<80"
+      }
+    ]
+  },
+  {
+    "id": "d02",
+    "title": "1-1 执行有条件更新并核对",
+    "sql": "UPDATE grade SET score=LEAST(score+5,85) WHERE c_id IN(SELECT c_id FROM curriculum WHERE c_name='english') AND score<80; SELECT ROW_COUNT() AS changed_rows; SELECT s_id,c_id,score FROM grade WHERE c_id='0004' ORDER BY s_id;",
+    "note": "0002英语79→84；另外两条英语85、82不变。LEAST限制最高85，WHERE同时限定课程和原成绩。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "changed_rows"
+        ],
+        "rows": [
+          [
+            "1"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT ROW_COUNT() AS changed_rows "
+      },
+      {
+        "columns": [
+          "s_id",
+          "c_id",
+          "score"
+        ],
+        "rows": [
+          [
+            "0001",
+            "0004",
+            "85"
+          ],
+          [
+            "0002",
+            "0004",
+            "84"
+          ],
+          [
+            "0003",
+            "0004",
+            "82"
+          ]
+        ],
+        "row_count": 3,
+        "statement": "SELECT s_id,c_id,score FROM grade WHERE c_id='0004' ORDER BY s_id"
+      }
+    ]
+  },
+  {
+    "id": "d03",
+    "title": "1-2 批量插入归档表",
+    "sql": "CREATE TABLE grade_archive LIKE grade; INSERT INTO grade_archive(s_id,c_id,score) SELECT s_id,c_id,score FROM grade WHERE score>=85; SELECT ROW_COUNT() AS inserted_rows; SELECT * FROM grade_archive ORDER BY s_id,c_id;",
+    "note": "CREATE TABLE LIKE复制字段和索引定义；INSERT SELECT复制满足条件的4条成绩，不改变grade原记录。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "inserted_rows"
+        ],
+        "rows": [
+          [
+            "4"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT ROW_COUNT() AS inserted_rows "
+      },
+      {
+        "columns": [
+          "s_id",
+          "c_id",
+          "score"
+        ],
+        "rows": [
+          [
+            "0001",
+            "0002",
+            "91"
+          ],
+          [
+            "0001",
+            "0003",
+            "88"
+          ],
+          [
+            "0001",
+            "0004",
+            "85"
+          ],
+          [
+            "0003",
+            "0002",
+            "92"
+          ]
+        ],
+        "row_count": 4,
+        "statement": "SELECT * FROM grade_archive ORDER BY s_id,c_id"
+      }
+    ]
+  },
+  {
+    "id": "d04",
+    "title": "1-3 副本与更新前记录",
+    "sql": "CREATE TABLE grade_copy LIKE grade; INSERT INTO grade_copy SELECT * FROM grade; SELECT s_id,c_id,score FROM grade WHERE c_id IN(SELECT c_id FROM grade_copy WHERE s_id='0001') AND score<75 ORDER BY s_id,c_id;",
+    "note": "副本15行。0001选了全部5门课，所以本次受影响为0002的0001、0002、0005课程，原分73、68、73，共3行。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "s_id",
+          "c_id",
+          "score"
+        ],
+        "rows": [
+          [
+            "0002",
+            "0001",
+            "73"
+          ],
+          [
+            "0002",
+            "0002",
+            "68"
+          ],
+          [
+            "0002",
+            "0005",
+            "73"
+          ]
+        ],
+        "row_count": 3,
+        "statement": "SELECT s_id,c_id,score FROM grade WHERE c_id IN(SELECT c_id FROM grade_copy WHERE s_id='0001') AND score<75 ORDER BY s_id,c_id"
+      }
+    ]
+  },
+  {
+    "id": "d05",
+    "title": "1-3 基于副本子查询更新",
+    "sql": "UPDATE grade SET score=score+3 WHERE c_id IN(SELECT c_id FROM grade_copy WHERE s_id='0001') AND score<75; SELECT ROW_COUNT() AS changed_rows; SELECT * FROM grade WHERE s_id='0002' ORDER BY c_id;",
+    "note": "三条成绩变为76、71、76；英语84和数据库80不变。查询来源使用grade_copy，按题意避开直接引用目标表的同表子查询。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "changed_rows"
+        ],
+        "rows": [
+          [
+            "3"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT ROW_COUNT() AS changed_rows "
+      },
+      {
+        "columns": [
+          "s_id",
+          "c_id",
+          "score"
+        ],
+        "rows": [
+          [
+            "0002",
+            "0001",
+            "76"
+          ],
+          [
+            "0002",
+            "0002",
+            "71"
+          ],
+          [
+            "0002",
+            "0003",
+            "80"
+          ],
+          [
+            "0002",
+            "0004",
+            "84"
+          ],
+          [
+            "0002",
+            "0005",
+            "76"
+          ]
+        ],
+        "row_count": 5,
+        "statement": "SELECT * FROM grade WHERE s_id='0002' ORDER BY c_id"
+      }
+    ]
+  },
+  {
+    "id": "d06",
+    "title": "1-4 分别清空与删除",
+    "sql": "TRUNCATE TABLE grade_archive; DROP TABLE grade_copy; SELECT COUNT(*) AS archive_rows FROM grade_archive; SHOW TABLES LIKE 'grade_copy'; DESC grade_archive;",
+    "note": "grade_archive清空后保留定义；grade_copy删除后不再存在。TRUNCATE为DDL，不逐行执行DELETE且通常隐式提交；DELETE可带WHERE、InnoDB事务中可回滚并逐行处理；DROP连定义一起删除。速度取决于数据和引擎，一般整表清空TRUNCATE比逐行DELETE快。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "archive_rows"
+        ],
+        "rows": [
+          [
+            "0"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT COUNT(*) AS archive_rows FROM grade_archive "
+      },
+      {
+        "columns": [],
+        "rows": [],
+        "row_count": 0,
+        "statement": "SHOW TABLES LIKE 'grade_copy' "
+      },
+      {
+        "columns": [
+          "Field",
+          "Type",
+          "Null",
+          "Key",
+          "Default",
+          "Extra"
+        ],
+        "rows": [
+          [
+            "s_id",
+            "char(4)",
+            "NO",
+            "PRI",
+            null,
+            ""
+          ],
+          [
+            "c_id",
+            "char(4)",
+            "NO",
+            "PRI",
+            null,
+            ""
+          ],
+          [
+            "score",
+            "int",
+            "YES",
+            "",
+            null,
+            ""
+          ]
+        ],
+        "row_count": 3,
+        "statement": "DESC grade_archive"
+      }
+    ]
+  },
+  {
+    "id": "i01",
+    "title": "2-1 自动索引与表结构",
+    "sql": "SHOW INDEX FROM student_info; DESC student_info; SHOW INDEX FROM curriculum; DESC curriculum; SHOW INDEX FROM grade; DESC grade;",
+    "note": "student_info有主键s_id及唯一s_name；curriculum有主键c_id；grade有复合主键(s_id,c_id)。DESC的Key为概要，SHOW INDEX还给出索引名、顺序、唯一性、基数等详细信息。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "Table",
+          "Non_unique",
+          "Key_name",
+          "Seq_in_index",
+          "Column_name",
+          "Collation",
+          "Cardinality",
+          "Sub_part",
+          "Packed",
+          "Null",
+          "Index_type",
+          "Comment",
+          "Index_comment",
+          "Visible",
+          "Expression"
+        ],
+        "rows": [
+          [
+            "student_info",
+            "0",
+            "PRIMARY",
+            "1",
+            "s_id",
+            "A",
+            "5",
+            null,
+            null,
+            "",
+            "BTREE",
+            "",
+            "",
+            "YES",
+            null
+          ],
+          [
+            "student_info",
+            "0",
+            "s_name",
+            "1",
+            "s_name",
+            "A",
+            "6",
+            null,
+            null,
+            "",
+            "BTREE",
+            "",
+            "",
+            "YES",
+            null
+          ]
+        ],
+        "row_count": 2,
+        "statement": "SHOW INDEX FROM student_info "
+      },
+      {
+        "columns": [
+          "Field",
+          "Type",
+          "Null",
+          "Key",
+          "Default",
+          "Extra"
+        ],
+        "rows": [
+          [
+            "s_id",
+            "char(4)",
+            "NO",
+            "PRI",
+            null,
+            ""
+          ],
+          [
+            "s_name",
+            "char(8)",
+            "NO",
+            "UNI",
+            null,
+            ""
+          ],
+          [
+            "s_sex",
+            "char(6)",
+            "YES",
+            "",
+            "male",
+            ""
+          ],
+          [
+            "birthdate",
+            "date",
+            "YES",
+            "",
+            null,
+            ""
+          ],
+          [
+            "address",
+            "varchar(50)",
+            "YES",
+            "",
+            null,
+            ""
+          ]
+        ],
+        "row_count": 5,
+        "statement": "DESC student_info "
+      },
+      {
+        "columns": [
+          "Table",
+          "Non_unique",
+          "Key_name",
+          "Seq_in_index",
+          "Column_name",
+          "Collation",
+          "Cardinality",
+          "Sub_part",
+          "Packed",
+          "Null",
+          "Index_type",
+          "Comment",
+          "Index_comment",
+          "Visible",
+          "Expression"
+        ],
+        "rows": [
+          [
+            "curriculum",
+            "0",
+            "PRIMARY",
+            "1",
+            "c_id",
+            "A",
+            "5",
+            null,
+            null,
+            "",
+            "BTREE",
+            "",
+            "",
+            "YES",
+            null
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SHOW INDEX FROM curriculum "
+      },
+      {
+        "columns": [
+          "Field",
+          "Type",
+          "Null",
+          "Key",
+          "Default",
+          "Extra"
+        ],
+        "rows": [
+          [
+            "c_id",
+            "char(4)",
+            "NO",
+            "PRI",
+            null,
+            ""
+          ],
+          [
+            "c_name",
+            "varchar(50)",
+            "YES",
+            "",
+            null,
+            ""
+          ],
+          [
+            "credit",
+            "int",
+            "YES",
+            "",
+            null,
+            ""
+          ]
+        ],
+        "row_count": 3,
+        "statement": "DESC curriculum "
+      },
+      {
+        "columns": [
+          "Table",
+          "Non_unique",
+          "Key_name",
+          "Seq_in_index",
+          "Column_name",
+          "Collation",
+          "Cardinality",
+          "Sub_part",
+          "Packed",
+          "Null",
+          "Index_type",
+          "Comment",
+          "Index_comment",
+          "Visible",
+          "Expression"
+        ],
+        "rows": [
+          [
+            "grade",
+            "0",
+            "PRIMARY",
+            "1",
+            "s_id",
+            "A",
+            "3",
+            null,
+            null,
+            "",
+            "BTREE",
+            "",
+            "",
+            "YES",
+            null
+          ],
+          [
+            "grade",
+            "0",
+            "PRIMARY",
+            "2",
+            "c_id",
+            "A",
+            "15",
+            null,
+            null,
+            "",
+            "BTREE",
+            "",
+            "",
+            "YES",
+            null
+          ]
+        ],
+        "row_count": 2,
+        "statement": "SHOW INDEX FROM grade "
+      },
+      {
+        "columns": [
+          "Field",
+          "Type",
+          "Null",
+          "Key",
+          "Default",
+          "Extra"
+        ],
+        "rows": [
+          [
+            "s_id",
+            "char(4)",
+            "NO",
+            "PRI",
+            null,
+            ""
+          ],
+          [
+            "c_id",
+            "char(4)",
+            "NO",
+            "PRI",
+            null,
+            ""
+          ],
+          [
+            "score",
+            "int",
+            "YES",
+            "",
+            null,
+            ""
+          ]
+        ],
+        "row_count": 3,
+        "statement": "DESC grade"
+      }
+    ]
+  },
+  {
+    "id": "i02",
+    "title": "2-2 删除三个主键索引",
+    "sql": "ALTER TABLE student_info DROP PRIMARY KEY; ALTER TABLE grade DROP PRIMARY KEY; ALTER TABLE curriculum DROP PRIMARY KEY; SHOW INDEX FROM student_info; SHOW INDEX FROM curriculum; SHOW INDEX FROM grade;",
+    "note": "按任务单演示删除主键。s_name的唯一索引仍保留，NOT NULL字段约束不自动取消；后续为课程号和成绩组合补回唯一性。学生号此时没有唯一保护，实际系统不宜长期保留这种结构。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "Table",
+          "Non_unique",
+          "Key_name",
+          "Seq_in_index",
+          "Column_name",
+          "Collation",
+          "Cardinality",
+          "Sub_part",
+          "Packed",
+          "Null",
+          "Index_type",
+          "Comment",
+          "Index_comment",
+          "Visible",
+          "Expression"
+        ],
+        "rows": [
+          [
+            "student_info",
+            "0",
+            "s_name",
+            "1",
+            "s_name",
+            "A",
+            "6",
+            null,
+            null,
+            "",
+            "BTREE",
+            "",
+            "",
+            "YES",
+            null
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SHOW INDEX FROM student_info "
+      },
+      {
+        "columns": [],
+        "rows": [],
+        "row_count": 0,
+        "statement": "SHOW INDEX FROM curriculum "
+      },
+      {
+        "columns": [],
+        "rows": [],
+        "row_count": 0,
+        "statement": "SHOW INDEX FROM grade"
+      }
+    ]
+  },
+  {
+    "id": "i03",
+    "title": "2-2 建立指定的三类索引",
+    "sql": "CREATE UNIQUE INDEX cno_idx ON curriculum(c_id); CREATE INDEX grade_idx ON grade(score); CREATE UNIQUE INDEX grade_sid_cid_idx ON grade(s_id,c_id); SHOW INDEX FROM curriculum; SHOW INDEX FROM grade;",
+    "note": "cno_idx保证课程号唯一；grade_idx是普通成绩索引；grade_sid_cid_idx保证学生与课程组合不重复，字段顺序为s_id在前、c_id在后。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "Table",
+          "Non_unique",
+          "Key_name",
+          "Seq_in_index",
+          "Column_name",
+          "Collation",
+          "Cardinality",
+          "Sub_part",
+          "Packed",
+          "Null",
+          "Index_type",
+          "Comment",
+          "Index_comment",
+          "Visible",
+          "Expression"
+        ],
+        "rows": [
+          [
+            "curriculum",
+            "0",
+            "cno_idx",
+            "1",
+            "c_id",
+            "A",
+            "5",
+            null,
+            null,
+            "",
+            "BTREE",
+            "",
+            "",
+            "YES",
+            null
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SHOW INDEX FROM curriculum "
+      },
+      {
+        "columns": [
+          "Table",
+          "Non_unique",
+          "Key_name",
+          "Seq_in_index",
+          "Column_name",
+          "Collation",
+          "Cardinality",
+          "Sub_part",
+          "Packed",
+          "Null",
+          "Index_type",
+          "Comment",
+          "Index_comment",
+          "Visible",
+          "Expression"
+        ],
+        "rows": [
+          [
+            "grade",
+            "0",
+            "grade_sid_cid_idx",
+            "1",
+            "s_id",
+            "A",
+            "3",
+            null,
+            null,
+            "",
+            "BTREE",
+            "",
+            "",
+            "YES",
+            null
+          ],
+          [
+            "grade",
+            "0",
+            "grade_sid_cid_idx",
+            "2",
+            "c_id",
+            "A",
+            "15",
+            null,
+            null,
+            "",
+            "BTREE",
+            "",
+            "",
+            "YES",
+            null
+          ],
+          [
+            "grade",
+            "1",
+            "grade_idx",
+            "1",
+            "score",
+            "A",
+            "12",
+            null,
+            null,
+            "YES",
+            "BTREE",
+            "",
+            "",
+            "YES",
+            null
+          ]
+        ],
+        "row_count": 3,
+        "statement": "SHOW INDEX FROM grade"
+      }
+    ]
+  },
+  {
+    "id": "i04",
+    "title": "2-2 查看并删除普通索引",
+    "sql": "SHOW INDEX FROM student_info; SHOW INDEX FROM grade; DROP INDEX grade_idx ON grade; SHOW INDEX FROM grade;",
+    "note": "删除后grade只保留复合唯一索引grade_sid_cid_idx，学生表仍有s_name唯一索引。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "Table",
+          "Non_unique",
+          "Key_name",
+          "Seq_in_index",
+          "Column_name",
+          "Collation",
+          "Cardinality",
+          "Sub_part",
+          "Packed",
+          "Null",
+          "Index_type",
+          "Comment",
+          "Index_comment",
+          "Visible",
+          "Expression"
+        ],
+        "rows": [
+          [
+            "student_info",
+            "0",
+            "s_name",
+            "1",
+            "s_name",
+            "A",
+            "6",
+            null,
+            null,
+            "",
+            "BTREE",
+            "",
+            "",
+            "YES",
+            null
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SHOW INDEX FROM student_info "
+      },
+      {
+        "columns": [
+          "Table",
+          "Non_unique",
+          "Key_name",
+          "Seq_in_index",
+          "Column_name",
+          "Collation",
+          "Cardinality",
+          "Sub_part",
+          "Packed",
+          "Null",
+          "Index_type",
+          "Comment",
+          "Index_comment",
+          "Visible",
+          "Expression"
+        ],
+        "rows": [
+          [
+            "grade",
+            "0",
+            "grade_sid_cid_idx",
+            "1",
+            "s_id",
+            "A",
+            "3",
+            null,
+            null,
+            "",
+            "BTREE",
+            "",
+            "",
+            "YES",
+            null
+          ],
+          [
+            "grade",
+            "0",
+            "grade_sid_cid_idx",
+            "2",
+            "c_id",
+            "A",
+            "15",
+            null,
+            null,
+            "",
+            "BTREE",
+            "",
+            "",
+            "YES",
+            null
+          ],
+          [
+            "grade",
+            "1",
+            "grade_idx",
+            "1",
+            "score",
+            "A",
+            "12",
+            null,
+            null,
+            "YES",
+            "BTREE",
+            "",
+            "",
+            "YES",
+            null
+          ]
+        ],
+        "row_count": 3,
+        "statement": "SHOW INDEX FROM grade "
+      },
+      {
+        "columns": [
+          "Table",
+          "Non_unique",
+          "Key_name",
+          "Seq_in_index",
+          "Column_name",
+          "Collation",
+          "Cardinality",
+          "Sub_part",
+          "Packed",
+          "Null",
+          "Index_type",
+          "Comment",
+          "Index_comment",
+          "Visible",
+          "Expression"
+        ],
+        "rows": [
+          [
+            "grade",
+            "0",
+            "grade_sid_cid_idx",
+            "1",
+            "s_id",
+            "A",
+            "3",
+            null,
+            null,
+            "",
+            "BTREE",
+            "",
+            "",
+            "YES",
+            null
+          ],
+          [
+            "grade",
+            "0",
+            "grade_sid_cid_idx",
+            "2",
+            "c_id",
+            "A",
+            "15",
+            null,
+            null,
+            "",
+            "BTREE",
+            "",
+            "",
+            "YES",
+            null
+          ]
+        ],
+        "row_count": 2,
+        "statement": "SHOW INDEX FROM grade"
+      }
+    ]
+  },
+  {
+    "id": "i05",
+    "title": "索引探索 独立测试表及全扫描",
+    "sql": "CREATE TABLE grade_perf(s_id CHAR(4),c_id CHAR(4),score INT); SET SESSION cte_max_recursion_depth=2100; INSERT INTO grade_perf WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<2000) SELECT LPAD(n,4,'0'),LPAD(c.c,4,'0'),60+MOD(n+c.c,41) FROM seq CROSS JOIN (SELECT 1 c UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5)c; SELECT COUNT(*) AS test_rows FROM grade_perf; EXPLAIN SELECT * FROM grade_perf WHERE s_id='1500' AND score>=80;",
+    "note": "单独生成10000条测试记录，不混入教师的15条成绩。无索引时观察type和rows，不能用小表的运行耗时声称性能提升。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "test_rows"
+        ],
+        "rows": [
+          [
+            "10000"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT COUNT(*) AS test_rows FROM grade_perf "
+      },
+      {
+        "columns": [
+          "id",
+          "select_type",
+          "table",
+          "partitions",
+          "type",
+          "possible_keys",
+          "key",
+          "key_len",
+          "ref",
+          "rows",
+          "filtered",
+          "Extra"
+        ],
+        "rows": [
+          [
+            "1",
+            "SIMPLE",
+            "grade_perf",
+            null,
+            "ALL",
+            null,
+            null,
+            null,
+            null,
+            "10000",
+            "3.33",
+            "Using where"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "EXPLAIN SELECT * FROM grade_perf WHERE s_id='1500' AND score>=80"
+      }
+    ]
+  },
+  {
+    "id": "i06",
+    "title": "索引探索 复合索引及失效场景",
+    "sql": "CREATE INDEX sid_score_idx ON grade_perf(s_id,score); ANALYZE TABLE grade_perf; EXPLAIN SELECT * FROM grade_perf WHERE s_id='1500' AND score>=80; EXPLAIN SELECT * FROM grade_perf WHERE SUBSTRING(s_id,1,4)='1500' AND score>=80; SELECT * FROM grade_perf WHERE s_id='1500' AND score>=80;",
+    "note": "等值学号加分数范围可利用(s_id,score)；对前导列套SUBSTRING通常不能形成同样的范围定位，应以实际EXPLAIN为准。索引有空间和增删改维护成本；执行计划不等同耗时基准。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "Table",
+          "Op",
+          "Msg_type",
+          "Msg_text"
+        ],
+        "rows": [
+          [
+            "studentsdb.grade_perf",
+            "analyze",
+            "status",
+            "OK"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "ANALYZE TABLE grade_perf "
+      },
+      {
+        "columns": [
+          "id",
+          "select_type",
+          "table",
+          "partitions",
+          "type",
+          "possible_keys",
+          "key",
+          "key_len",
+          "ref",
+          "rows",
+          "filtered",
+          "Extra"
+        ],
+        "rows": [
+          [
+            "1",
+            "SIMPLE",
+            "grade_perf",
+            null,
+            "range",
+            "sid_score_idx",
+            "sid_score_idx",
+            "22",
+            null,
+            "5",
+            "100.00",
+            "Using index condition"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "EXPLAIN SELECT * FROM grade_perf WHERE s_id='1500' AND score>=80 "
+      },
+      {
+        "columns": [
+          "id",
+          "select_type",
+          "table",
+          "partitions",
+          "type",
+          "possible_keys",
+          "key",
+          "key_len",
+          "ref",
+          "rows",
+          "filtered",
+          "Extra"
+        ],
+        "rows": [
+          [
+            "1",
+            "SIMPLE",
+            "grade_perf",
+            null,
+            "ALL",
+            null,
+            null,
+            null,
+            null,
+            "9834",
+            "33.33",
+            "Using where"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "EXPLAIN SELECT * FROM grade_perf WHERE SUBSTRING(s_id,1,4)='1500' AND score>=80 "
+      },
+      {
+        "columns": [
+          "s_id",
+          "c_id",
+          "score"
+        ],
+        "rows": [
+          [
+            "1500",
+            "0001",
+            "85"
+          ],
+          [
+            "1500",
+            "0002",
+            "86"
+          ],
+          [
+            "1500",
+            "0003",
+            "87"
+          ],
+          [
+            "1500",
+            "0004",
+            "88"
+          ],
+          [
+            "1500",
+            "0005",
+            "89"
+          ]
+        ],
+        "row_count": 5,
+        "statement": "SELECT * FROM grade_perf WHERE s_id='1500' AND score>=80"
+      }
+    ]
+  },
+  {
+    "id": "v01",
+    "title": "3-1 学生成绩安全视图",
+    "sql": "CREATE SQL SECURITY DEFINER VIEW v_stu_score AS SELECT s.s_id,s.s_name,c.c_name,g.score FROM student_info s JOIN grade g ON s.s_id=g.s_id JOIN curriculum c ON g.c_id=c.c_id; SELECT * FROM v_stu_score ORDER BY s_id,c_name; DESC v_stu_score;",
+    "note": "15行4列，不公开地址与出生日期。DEFINER视图配合仅视图SELECT权限，调用者无需基表SELECT。拥有者权限和视图定义仍需妥善管理。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "s_id",
+          "s_name",
+          "c_name",
+          "score"
+        ],
+        "rows": [
+          [
+            "0001",
+            "Steven",
+            "Advanced Mathematics",
+            "77"
+          ],
+          [
+            "0001",
+            "Steven",
+            "Basics of Computer Applications",
+            "80"
+          ],
+          [
+            "0001",
+            "Steven",
+            "C language programming",
+            "91"
+          ],
+          [
+            "0001",
+            "Steven",
+            "Database Principles and Applications",
+            "88"
+          ],
+          [
+            "0001",
+            "Steven",
+            "english",
+            "85"
+          ],
+          [
+            "0002",
+            "Kochhar",
+            "Advanced Mathematics",
+            "76"
+          ],
+          [
+            "0002",
+            "Kochhar",
+            "Basics of Computer Applications",
+            "76"
+          ],
+          [
+            "0002",
+            "Kochhar",
+            "C language programming",
+            "71"
+          ],
+          [
+            "0002",
+            "Kochhar",
+            "Database Principles and Applications",
+            "80"
+          ],
+          [
+            "0002",
+            "Kochhar",
+            "english",
+            "84"
+          ],
+          [
+            "0003",
+            "Hunold",
+            "Advanced Mathematics",
+            "75"
+          ],
+          [
+            "0003",
+            "Hunold",
+            "Basics of Computer Applications",
+            "84"
+          ],
+          [
+            "0003",
+            "Hunold",
+            "C language programming",
+            "92"
+          ],
+          [
+            "0003",
+            "Hunold",
+            "Database Principles and Applications",
+            "81"
+          ],
+          [
+            "0003",
+            "Hunold",
+            "english",
+            "82"
+          ]
+        ],
+        "row_count": 15,
+        "statement": "SELECT * FROM v_stu_score ORDER BY s_id,c_name "
+      },
+      {
+        "columns": [
+          "Field",
+          "Type",
+          "Null",
+          "Key",
+          "Default",
+          "Extra"
+        ],
+        "rows": [
+          [
+            "s_id",
+            "char(4)",
+            "NO",
+            "",
+            null,
+            ""
+          ],
+          [
+            "s_name",
+            "char(8)",
+            "NO",
+            "",
+            null,
+            ""
+          ],
+          [
+            "c_name",
+            "varchar(50)",
+            "YES",
+            "",
+            null,
+            ""
+          ],
+          [
+            "score",
+            "int",
+            "YES",
+            "",
+            null,
+            ""
+          ]
+        ],
+        "row_count": 4,
+        "statement": "DESC v_stu_score"
+      }
+    ]
+  },
+  {
+    "id": "v02",
+    "title": "3-2 聚合视图和派生视图",
+    "sql": "CREATE VIEW v_course_avg AS SELECT c.c_id,c.c_name,AVG(g.score) AS avg_score,CASE WHEN AVG(g.score)>=90 THEN '优秀' WHEN AVG(g.score)>=80 THEN '良好' ELSE '需关注' END AS level_name FROM curriculum c LEFT JOIN grade g ON c.c_id=g.c_id GROUP BY c.c_id,c.c_name; CREATE VIEW v_low_avg_course AS SELECT * FROM v_course_avg WHERE avg_score<80; SELECT c_id,c_name,ROUND(avg_score,2) AS avg_score,level_name FROM v_course_avg ORDER BY c_id; SELECT * FROM v_low_avg_course ORDER BY c_id;",
+    "note": "题目没有给出级别阈值，本实验约定≥90优秀、80至不足90良好、低于80需关注。按更新后的数据动态计算；低平均分课程1门（0005，平均分76）。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "c_id",
+          "c_name",
+          "avg_score",
+          "level_name"
+        ],
+        "rows": [
+          [
+            "0001",
+            "Basics of Computer Applications",
+            "80.00",
+            "良好"
+          ],
+          [
+            "0002",
+            "C language programming",
+            "84.67",
+            "良好"
+          ],
+          [
+            "0003",
+            "Database Principles and Applications",
+            "83.00",
+            "良好"
+          ],
+          [
+            "0004",
+            "english",
+            "83.67",
+            "良好"
+          ],
+          [
+            "0005",
+            "Advanced Mathematics",
+            "76.00",
+            "需关注"
+          ]
+        ],
+        "row_count": 5,
+        "statement": "SELECT c_id,c_name,ROUND(avg_score,2) AS avg_score,level_name FROM v_course_avg ORDER BY c_id "
+      },
+      {
+        "columns": [
+          "c_id",
+          "c_name",
+          "avg_score",
+          "level_name"
+        ],
+        "rows": [
+          [
+            "0005",
+            "Advanced Mathematics",
+            "76.0000",
+            "需关注"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT * FROM v_low_avg_course ORDER BY c_id"
+      }
+    ]
+  },
+  {
+    "id": "v03",
+    "title": "3-3 女学生视图及边界",
+    "sql": "CREATE VIEW v_female_stu AS SELECT s_id,s_name,s_sex,birthdate,address FROM student_info WHERE s_sex='female' WITH CASCADED CHECK OPTION; SELECT * FROM v_female_stu ORDER BY s_id;",
+    "note": "女学生为0003、0007、0008，共3人。CHECK OPTION约束通过视图插入或更新后的行仍符合female条件；不阻止绕过视图直接改基表。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "s_id",
+          "s_name",
+          "s_sex",
+          "birthdate",
+          "address"
+        ],
+        "rows": [
+          [
+            "0003",
+            "Hunold",
+            "female",
+            "1995-05-12",
+            "Tokyo"
+          ],
+          [
+            "0007",
+            "Himuro",
+            "female",
+            "1996-12-07",
+            "London"
+          ],
+          [
+            "0008",
+            "Weiss",
+            "female",
+            "1997-12-24",
+            "Southlake"
+          ]
+        ],
+        "row_count": 3,
+        "statement": "SELECT * FROM v_female_stu ORDER BY s_id"
+      }
+    ]
+  },
+  {
+    "id": "v04",
+    "title": "3-3 通过女性视图插入男性",
+    "sql": "INSERT INTO v_female_stu VALUES('9001','LabMale','male','2000-01-01','Test');",
+    "note": "预期CHECK OPTION failed，记录未插入。",
+    "user": "root",
+    "expected_error": 1369,
+    "actual_error": 1369,
+    "error_text": "ERROR 1369 (HY000) at line 1: CHECK OPTION failed 'studentsdb.v_female_stu'",
+    "results": []
+  },
+  {
+    "id": "v05",
+    "title": "3-4 连接视图INSERT验证",
+    "sql": "INSERT INTO v_stu_score(s_id,s_name,c_name,score) VALUES('9002','JoinNew','english',88);",
+    "note": "此INSERT同时涉及多个基表的列，失败。不能简单概括所有连接视图都不可更新；需区分操作与目标基表。",
+    "user": "root",
+    "expected_error": 1393,
+    "actual_error": 1393,
+    "error_text": "ERROR 1393 (HY000) at line 1: Can not modify more than one base table through a join view 'studentsdb.v_stu_score'",
+    "results": []
+  },
+  {
+    "id": "v06",
+    "title": "3-4 连接视图UPDATE验证",
+    "sql": "START TRANSACTION; UPDATE v_stu_score SET score=score+1 WHERE s_id='0001' AND c_name='english'; SELECT ROW_COUNT() AS changed_rows; SELECT * FROM v_stu_score WHERE s_id='0001' AND c_name='english'; ROLLBACK;",
+    "note": "只修改grade一张基表的score，可更新1行，临时85→86；ROLLBACK恢复85，避免验证影响后续数据。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "changed_rows"
+        ],
+        "rows": [
+          [
+            "1"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT ROW_COUNT() AS changed_rows "
+      },
+      {
+        "columns": [
+          "s_id",
+          "s_name",
+          "c_name",
+          "score"
+        ],
+        "rows": [
+          [
+            "0001",
+            "Steven",
+            "english",
+            "86"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT * FROM v_stu_score WHERE s_id='0001' AND c_name='english' "
+      }
+    ]
+  },
+  {
+    "id": "v07",
+    "title": "3-4 连接视图DELETE验证",
+    "sql": "DELETE FROM v_stu_score WHERE s_id='0001';",
+    "note": "MySQL不允许从此连接视图DELETE，需明确选择基表。",
+    "user": "root",
+    "expected_error": 1395,
+    "actual_error": 1395,
+    "error_text": "ERROR 1395 (HY000) at line 1: Can not delete from join view 'studentsdb.v_stu_score'",
+    "results": []
+  },
+  {
+    "id": "v08",
+    "title": "3-4 聚合视图INSERT验证",
+    "sql": "INSERT INTO v_course_avg(c_id,c_name,avg_score) VALUES('9003','Test',88);",
+    "note": "含GROUP BY与AVG，无法将一行聚合结果唯一映射到某条基础成绩进行该操作。",
+    "user": "root",
+    "expected_error": 1471,
+    "actual_error": 1471,
+    "error_text": "ERROR 1471 (HY000) at line 1: The target table v_course_avg of the INSERT is not insertable-into",
+    "results": []
+  },
+  {
+    "id": "v09",
+    "title": "3-4 聚合视图UPDATE验证",
+    "sql": "UPDATE v_course_avg SET avg_score=90 WHERE c_id='0001';",
+    "note": "含GROUP BY与AVG，无法将一行聚合结果唯一映射到某条基础成绩进行该操作。",
+    "user": "root",
+    "expected_error": 1288,
+    "actual_error": 1288,
+    "error_text": "ERROR 1288 (HY000) at line 1: The target table v_course_avg of the UPDATE is not updatable",
+    "results": []
+  },
+  {
+    "id": "v10",
+    "title": "3-4 聚合视图DELETE验证",
+    "sql": "DELETE FROM v_course_avg WHERE c_id='0001';",
+    "note": "含GROUP BY与AVG，无法将一行聚合结果唯一映射到某条基础成绩进行该操作。",
+    "user": "root",
+    "expected_error": 1288,
+    "actual_error": 1288,
+    "error_text": "ERROR 1288 (HY000) at line 1: The target table v_course_avg of the DELETE is not updatable",
+    "results": []
+  },
+  {
+    "id": "v11",
+    "title": "3-4 单表视图三种操作验证",
+    "sql": "START TRANSACTION; INSERT INTO v_female_stu VALUES('9004','LabGirl','female','2000-01-01','Test'); SELECT ROW_COUNT() AS inserted_rows; UPDATE v_female_stu SET address='NewTest' WHERE s_id='9004'; SELECT ROW_COUNT() AS updated_rows; SELECT * FROM v_female_stu WHERE s_id='9004'; DELETE FROM v_female_stu WHERE s_id='9004'; SELECT ROW_COUNT() AS deleted_rows; ROLLBACK;",
+    "note": "符合female条件时INSERT、UPDATE、DELETE均成功，各1行。事务回滚保持原始8名学生不变。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "inserted_rows"
+        ],
+        "rows": [
+          [
+            "1"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT ROW_COUNT() AS inserted_rows "
+      },
+      {
+        "columns": [
+          "updated_rows"
+        ],
+        "rows": [
+          [
+            "1"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT ROW_COUNT() AS updated_rows "
+      },
+      {
+        "columns": [
+          "s_id",
+          "s_name",
+          "s_sex",
+          "birthdate",
+          "address"
+        ],
+        "rows": [
+          [
+            "9004",
+            "LabGirl",
+            "female",
+            "2000-01-01",
+            "NewTest"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT * FROM v_female_stu WHERE s_id='9004' "
+      },
+      {
+        "columns": [
+          "deleted_rows"
+        ],
+        "rows": [
+          [
+            "1"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT ROW_COUNT() AS deleted_rows "
+      }
+    ]
+  },
+  {
+    "id": "v12",
+    "title": "3-5 修改视图并导出定义",
+    "sql": "CREATE OR REPLACE SQL SECURITY DEFINER VIEW v_stu_score AS SELECT s.s_id,s.s_name,s.s_sex,c.c_name,g.score FROM student_info s JOIN grade g ON s.s_id=g.s_id JOIN curriculum c ON g.c_id=c.c_id; DESC v_stu_score; SHOW CREATE VIEW v_stu_score; SHOW CREATE VIEW v_course_avg; SHOW CREATE VIEW v_low_avg_course; SHOW CREATE VIEW v_female_stu;",
+    "note": "增加s_sex后5列，地址与出生日期仍未暴露。删除演示前SHOW CREATE VIEW完整输出另保存为视图定义备份SQL。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "Field",
+          "Type",
+          "Null",
+          "Key",
+          "Default",
+          "Extra"
+        ],
+        "rows": [
+          [
+            "s_id",
+            "char(4)",
+            "NO",
+            "",
+            null,
+            ""
+          ],
+          [
+            "s_name",
+            "char(8)",
+            "NO",
+            "",
+            null,
+            ""
+          ],
+          [
+            "s_sex",
+            "char(6)",
+            "YES",
+            "",
+            "male",
+            ""
+          ],
+          [
+            "c_name",
+            "varchar(50)",
+            "YES",
+            "",
+            null,
+            ""
+          ],
+          [
+            "score",
+            "int",
+            "YES",
+            "",
+            null,
+            ""
+          ]
+        ],
+        "row_count": 5,
+        "statement": "DESC v_stu_score "
+      },
+      {
+        "columns": [
+          "View",
+          "Create View",
+          "character_set_client",
+          "collation_connection"
+        ],
+        "rows": [
+          [
+            "v_stu_score",
+            "CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `v_stu_score` AS select `s`.`s_id` AS `s_id`,`s`.`s_name` AS `s_name`,`s`.`s_sex` AS `s_sex`,`c`.`c_name` AS `c_name`,`g`.`score` AS `score` from ((`student_info` `s` join `grade` `g` on((`s`.`s_id` = `g`.`s_id`))) join `curriculum` `c` on((`g`.`c_id` = `c`.`c_id`)))",
+            "utf8mb4",
+            "utf8mb4_0900_ai_ci"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SHOW CREATE VIEW v_stu_score "
+      },
+      {
+        "columns": [
+          "View",
+          "Create View",
+          "character_set_client",
+          "collation_connection"
+        ],
+        "rows": [
+          [
+            "v_course_avg",
+            "CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `v_course_avg` AS select `c`.`c_id` AS `c_id`,`c`.`c_name` AS `c_name`,avg(`g`.`score`) AS `avg_score`,(case when (avg(`g`.`score`) >= 90) then '优秀' when (avg(`g`.`score`) >= 80) then '良好' else '需关注' end) AS `level_name` from (`curriculum` `c` left join `grade` `g` on((`c`.`c_id` = `g`.`c_id`))) group by `c`.`c_id`,`c`.`c_name`",
+            "utf8mb4",
+            "utf8mb4_0900_ai_ci"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SHOW CREATE VIEW v_course_avg "
+      },
+      {
+        "columns": [
+          "View",
+          "Create View",
+          "character_set_client",
+          "collation_connection"
+        ],
+        "rows": [
+          [
+            "v_low_avg_course",
+            "CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `v_low_avg_course` AS select `v_course_avg`.`c_id` AS `c_id`,`v_course_avg`.`c_name` AS `c_name`,`v_course_avg`.`avg_score` AS `avg_score`,`v_course_avg`.`level_name` AS `level_name` from `v_course_avg` where (`v_course_avg`.`avg_score` < 80)",
+            "utf8mb4",
+            "utf8mb4_0900_ai_ci"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SHOW CREATE VIEW v_low_avg_course "
+      },
+      {
+        "columns": [
+          "View",
+          "Create View",
+          "character_set_client",
+          "collation_connection"
+        ],
+        "rows": [
+          [
+            "v_female_stu",
+            "CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `v_female_stu` AS select `student_info`.`s_id` AS `s_id`,`student_info`.`s_name` AS `s_name`,`student_info`.`s_sex` AS `s_sex`,`student_info`.`birthdate` AS `birthdate`,`student_info`.`address` AS `address` from `student_info` where (`student_info`.`s_sex` = 'female') WITH CASCADED CHECK OPTION",
+            "utf8mb4",
+            "utf8mb4_0900_ai_ci"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SHOW CREATE VIEW v_female_stu"
+      }
+    ]
+  },
+  {
+    "id": "v13",
+    "title": "3-5 普通DROP不自动级联",
+    "sql": "DROP VIEW v_course_avg; SHOW FULL TABLES WHERE Table_type='VIEW';",
+    "note": "v_low_avg_course仍存在，但其引用目标被删除后成为无效视图。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "Tables_in_studentsdb",
+          "Table_type"
+        ],
+        "rows": [
+          [
+            "v_female_stu",
+            "VIEW"
+          ],
+          [
+            "v_low_avg_course",
+            "VIEW"
+          ],
+          [
+            "v_stu_score",
+            "VIEW"
+          ]
+        ],
+        "row_count": 3,
+        "statement": "SHOW FULL TABLES WHERE Table_type='VIEW'"
+      }
+    ]
+  },
+  {
+    "id": "v14",
+    "title": "3-5 查询失效的依赖视图",
+    "sql": "SELECT * FROM v_low_avg_course;",
+    "note": "预期1356：派生视图仍在，但依赖已失效。",
+    "user": "root",
+    "expected_error": 1356,
+    "actual_error": 1356,
+    "error_text": "ERROR 1356 (HY000) at line 1: View 'studentsdb.v_low_avg_course' references invalid table(s) or column(s) or function(s) or definer/invoker of view lack rights to use them",
+    "results": []
+  },
+  {
+    "id": "v15",
+    "title": "3-5 CASCADE在MySQL中的实际语义",
+    "sql": "CREATE VIEW v_course_avg AS SELECT c.c_id,c.c_name,AVG(g.score) AS avg_score,CASE WHEN AVG(g.score)>=90 THEN '优秀' WHEN AVG(g.score)>=80 THEN '良好' ELSE '需关注' END AS level_name FROM curriculum c LEFT JOIN grade g ON c.c_id=g.c_id GROUP BY c.c_id,c.c_name; DROP VIEW v_course_avg CASCADE; SHOW FULL TABLES LIKE 'v_low_avg_course';",
+    "note": "MySQL接受CASCADE和RESTRICT语法但忽略它们，不会自动删除依赖视图；与支持真正级联删除的数据库有区别。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "Tables_in_studentsdb (v_low_avg_course)",
+          "Table_type"
+        ],
+        "rows": [
+          [
+            "v_low_avg_course",
+            "VIEW"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SHOW FULL TABLES LIKE 'v_low_avg_course'"
+      }
+    ]
+  },
+  {
+    "id": "v16",
+    "title": "3-5 恢复依赖和基表删除演示",
+    "sql": "CREATE VIEW v_course_avg AS SELECT c.c_id,c.c_name,AVG(g.score) AS avg_score,CASE WHEN AVG(g.score)>=90 THEN '优秀' WHEN AVG(g.score)>=80 THEN '良好' ELSE '需关注' END AS level_name FROM curriculum c LEFT JOIN grade g ON c.c_id=g.c_id GROUP BY c.c_id,c.c_name; SELECT * FROM v_low_avg_course; CREATE TABLE view_base_demo(id INT); CREATE VIEW view_dep_demo AS SELECT * FROM view_base_demo; DROP TABLE view_base_demo; SHOW FULL TABLES LIKE 'view_dep_demo';",
+    "note": "恢复聚合视图后派生视图再次可查。独立演示表删除后依赖视图仍存在，不删除正式student_info以免影响授权实验。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "c_id",
+          "c_name",
+          "avg_score",
+          "level_name"
+        ],
+        "rows": [
+          [
+            "0005",
+            "Advanced Mathematics",
+            "76.0000",
+            "需关注"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT * FROM v_low_avg_course "
+      },
+      {
+        "columns": [
+          "Tables_in_studentsdb (view_dep_demo)",
+          "Table_type"
+        ],
+        "rows": [
+          [
+            "view_dep_demo",
+            "VIEW"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SHOW FULL TABLES LIKE 'view_dep_demo'"
+      }
+    ]
+  },
+  {
+    "id": "v17",
+    "title": "3-6 删除基表后查询依赖视图",
+    "sql": "SELECT * FROM view_dep_demo;",
+    "note": "预期1356。应先导出定义，按依赖顺序显式删除视图，再改删基表，最后按需要重建。",
+    "user": "root",
+    "expected_error": 1356,
+    "actual_error": 1356,
+    "error_text": "ERROR 1356 (HY000) at line 1: View 'studentsdb.view_dep_demo' references invalid table(s) or column(s) or function(s) or definer/invoker of view lack rights to use them",
+    "results": []
+  },
+  {
+    "id": "s01",
+    "title": "4-1 创建四个本地实验用户",
+    "sql": "DROP VIEW view_dep_demo; DROP TABLE grade_perf; CREATE USER 'teacher'@'localhost' IDENTIFIED BY 'class_123'; CREATE USER 'counselor'@'localhost' IDENTIFIED BY 'class_123'; CREATE USER 'admin_user'@'localhost' IDENTIFIED BY 'class_123'; CREATE USER 'intern'@'localhost' IDENTIFIED BY 'class_123'; SELECT User,Host,plugin FROM mysql.user WHERE User IN('teacher','counselor','admin_user','intern') ORDER BY User;",
+    "note": "统一口令仅用于本机隔离实验账号，密码认证信息不导出；mysql.user只查询账号、主机和插件。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "User",
+          "Host",
+          "plugin"
+        ],
+        "rows": [
+          [
+            "admin_user",
+            "localhost",
+            "caching_sha2_password"
+          ],
+          [
+            "counselor",
+            "localhost",
+            "caching_sha2_password"
+          ],
+          [
+            "intern",
+            "localhost",
+            "caching_sha2_password"
+          ],
+          [
+            "teacher",
+            "localhost",
+            "caching_sha2_password"
+          ]
+        ],
+        "row_count": 4,
+        "statement": "SELECT User,Host,plugin FROM mysql.user WHERE User IN('teacher','counselor','admin_user','intern') ORDER BY User"
+      }
+    ]
+  },
+  {
+    "id": "s02",
+    "title": "4-2 建立角色和分级授权",
+    "sql": "CREATE ROLE 'r_teacher','r_counselor','r_admin','r_intern'; GRANT SELECT(s_id,s_name),UPDATE(address) ON studentsdb.student_info TO 'r_teacher'; GRANT SELECT(s_id,c_id,score),UPDATE ON studentsdb.grade TO 'r_teacher'; GRANT SELECT ON studentsdb.v_stu_score TO 'r_teacher','r_counselor'; GRANT SELECT,INSERT,UPDATE,DELETE,CREATE,DROP ON studentsdb.* TO 'r_admin'; GRANT SELECT(c_name) ON studentsdb.curriculum TO 'r_intern'; GRANT 'r_teacher' TO 'teacher'@'localhost'; GRANT 'r_counselor' TO 'counselor'@'localhost'; GRANT 'r_admin' TO 'admin_user'@'localhost'; GRANT 'r_intern' TO 'intern'@'localhost'; SET DEFAULT ROLE ALL TO 'teacher'@'localhost','counselor'@'localhost','admin_user'@'localhost','intern'@'localhost'; SHOW GRANTS FOR 'teacher'@'localhost' USING 'r_teacher'; SHOW GRANTS FOR 'counselor'@'localhost' USING 'r_counselor'; SHOW GRANTS FOR 'admin_user'@'localhost' USING 'r_admin'; SHOW GRANTS FOR 'intern'@'localhost' USING 'r_intern';",
+    "note": "角色集中管理授权并默认激活。按4-2实操先赋教师UPDATE(address)和grade表UPDATE，与业务矩阵“只更新score”的最小权限存在范围差异，后续会收紧；UPDATE(address)不等于SELECT(address)。补充grade筛选所需SELECT列权限。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "Grants for teacher@localhost"
+        ],
+        "rows": [
+          [
+            "GRANT USAGE ON *.* TO `teacher`@`localhost`"
+          ],
+          [
+            "GRANT SELECT (`c_id`, `s_id`, `score`), UPDATE ON `studentsdb`.`grade` TO `teacher`@`localhost`"
+          ],
+          [
+            "GRANT SELECT (`s_id`, `s_name`), UPDATE (`address`) ON `studentsdb`.`student_info` TO `teacher`@`localhost`"
+          ],
+          [
+            "GRANT SELECT ON `studentsdb`.`v_stu_score` TO `teacher`@`localhost`"
+          ],
+          [
+            "GRANT `r_teacher`@`%` TO `teacher`@`localhost`"
+          ]
+        ],
+        "row_count": 5,
+        "statement": "SHOW GRANTS FOR 'teacher'@'localhost' USING 'r_teacher' "
+      },
+      {
+        "columns": [
+          "Grants for counselor@localhost"
+        ],
+        "rows": [
+          [
+            "GRANT USAGE ON *.* TO `counselor`@`localhost`"
+          ],
+          [
+            "GRANT SELECT ON `studentsdb`.`v_stu_score` TO `counselor`@`localhost`"
+          ],
+          [
+            "GRANT `r_counselor`@`%` TO `counselor`@`localhost`"
+          ]
+        ],
+        "row_count": 3,
+        "statement": "SHOW GRANTS FOR 'counselor'@'localhost' USING 'r_counselor' "
+      },
+      {
+        "columns": [
+          "Grants for admin_user@localhost"
+        ],
+        "rows": [
+          [
+            "GRANT USAGE ON *.* TO `admin_user`@`localhost`"
+          ],
+          [
+            "GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, DROP ON `studentsdb`.* TO `admin_user`@`localhost`"
+          ],
+          [
+            "GRANT `r_admin`@`%` TO `admin_user`@`localhost`"
+          ]
+        ],
+        "row_count": 3,
+        "statement": "SHOW GRANTS FOR 'admin_user'@'localhost' USING 'r_admin' "
+      },
+      {
+        "columns": [
+          "Grants for intern@localhost"
+        ],
+        "rows": [
+          [
+            "GRANT USAGE ON *.* TO `intern`@`localhost`"
+          ],
+          [
+            "GRANT SELECT (`c_name`) ON `studentsdb`.`curriculum` TO `intern`@`localhost`"
+          ],
+          [
+            "GRANT `r_intern`@`%` TO `intern`@`localhost`"
+          ]
+        ],
+        "row_count": 3,
+        "statement": "SHOW GRANTS FOR 'intern'@'localhost' USING 'r_intern'"
+      }
+    ]
+  },
+  {
+    "id": "s03",
+    "title": "4-2 查看权限数据字典",
+    "sql": "SELECT Host,Db,User,Table_name,Column_name,Column_priv FROM mysql.columns_priv WHERE Db='studentsdb' ORDER BY User,Table_name,Column_name; SELECT User,Db,Table_name,Table_priv FROM mysql.tables_priv WHERE Db='studentsdb' ORDER BY User,Table_name; SELECT User,Db,Select_priv,Insert_priv,Update_priv,Delete_priv,Create_priv,Drop_priv,Grant_priv FROM mysql.db WHERE User='r_admin'; SELECT FROM_USER,TO_USER FROM mysql.role_edges ORDER BY TO_USER;",
+    "note": "字段、表/视图、数据库权限分别查columns_priv、tables_priv、db；角色分配查role_edges。通过角色授权时，字典中的权限主体为角色名，不能只找登录用户名。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "Host",
+          "Db",
+          "User",
+          "Table_name",
+          "Column_name",
+          "Column_priv"
+        ],
+        "rows": [
+          [
+            "%",
+            "studentsdb",
+            "r_intern",
+            "curriculum",
+            "c_name",
+            "Select"
+          ],
+          [
+            "%",
+            "studentsdb",
+            "r_teacher",
+            "grade",
+            "c_id",
+            "Select"
+          ],
+          [
+            "%",
+            "studentsdb",
+            "r_teacher",
+            "grade",
+            "s_id",
+            "Select"
+          ],
+          [
+            "%",
+            "studentsdb",
+            "r_teacher",
+            "grade",
+            "score",
+            "Select"
+          ],
+          [
+            "%",
+            "studentsdb",
+            "r_teacher",
+            "student_info",
+            "address",
+            "Update"
+          ],
+          [
+            "%",
+            "studentsdb",
+            "r_teacher",
+            "student_info",
+            "s_id",
+            "Select"
+          ],
+          [
+            "%",
+            "studentsdb",
+            "r_teacher",
+            "student_info",
+            "s_name",
+            "Select"
+          ]
+        ],
+        "row_count": 7,
+        "statement": "SELECT Host,Db,User,Table_name,Column_name,Column_priv FROM mysql.columns_priv WHERE Db='studentsdb' ORDER BY User,Table_name,Column_name "
+      },
+      {
+        "columns": [
+          "User",
+          "Db",
+          "Table_name",
+          "Table_priv"
+        ],
+        "rows": [
+          [
+            "r_counselor",
+            "studentsdb",
+            "v_stu_score",
+            "Select"
+          ],
+          [
+            "r_intern",
+            "studentsdb",
+            "curriculum",
+            ""
+          ],
+          [
+            "r_teacher",
+            "studentsdb",
+            "grade",
+            "Update"
+          ],
+          [
+            "r_teacher",
+            "studentsdb",
+            "student_info",
+            ""
+          ],
+          [
+            "r_teacher",
+            "studentsdb",
+            "v_stu_score",
+            "Select"
+          ]
+        ],
+        "row_count": 5,
+        "statement": "SELECT User,Db,Table_name,Table_priv FROM mysql.tables_priv WHERE Db='studentsdb' ORDER BY User,Table_name "
+      },
+      {
+        "columns": [
+          "User",
+          "Db",
+          "Select_priv",
+          "Insert_priv",
+          "Update_priv",
+          "Delete_priv",
+          "Create_priv",
+          "Drop_priv",
+          "Grant_priv"
+        ],
+        "rows": [
+          [
+            "r_admin",
+            "studentsdb",
+            "Y",
+            "Y",
+            "Y",
+            "Y",
+            "Y",
+            "Y",
+            "N"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT User,Db,Select_priv,Insert_priv,Update_priv,Delete_priv,Create_priv,Drop_priv,Grant_priv FROM mysql.db WHERE User='r_admin' "
+      },
+      {
+        "columns": [
+          "FROM_USER",
+          "TO_USER"
+        ],
+        "rows": [
+          [
+            "r_admin",
+            "admin_user"
+          ],
+          [
+            "r_counselor",
+            "counselor"
+          ],
+          [
+            "r_intern",
+            "intern"
+          ],
+          [
+            "r_teacher",
+            "teacher"
+          ]
+        ],
+        "row_count": 4,
+        "statement": "SELECT FROM_USER,TO_USER FROM mysql.role_edges ORDER BY TO_USER"
+      }
+    ]
+  },
+  {
+    "id": "s04",
+    "title": "teacher 正向查看允许字段",
+    "sql": "SELECT CURRENT_USER(),CURRENT_ROLE(); SELECT s_id,s_name FROM student_info; SELECT * FROM v_stu_score LIMIT 3;",
+    "note": "实际以teacher新建连接，角色已默认激活，可看允许字段及安全视图。",
+    "user": "teacher",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "CURRENT_USER()",
+          "CURRENT_ROLE()"
+        ],
+        "rows": [
+          [
+            "teacher@localhost",
+            "`r_teacher`@`%`"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT CURRENT_USER(),CURRENT_ROLE() "
+      },
+      {
+        "columns": [
+          "s_id",
+          "s_name"
+        ],
+        "rows": [
+          [
+            "0006",
+            "Baida"
+          ],
+          [
+            "0007",
+            "Himuro"
+          ],
+          [
+            "0003",
+            "Hunold"
+          ],
+          [
+            "0002",
+            "Kochhar"
+          ],
+          [
+            "0005",
+            "Raphaely"
+          ],
+          [
+            "0004",
+            "Sciarra"
+          ],
+          [
+            "0001",
+            "Steven"
+          ],
+          [
+            "0008",
+            "Weiss"
+          ]
+        ],
+        "row_count": 8,
+        "statement": "SELECT s_id,s_name FROM student_info "
+      },
+      {
+        "columns": [
+          "s_id",
+          "s_name",
+          "s_sex",
+          "c_name",
+          "score"
+        ],
+        "rows": [
+          [
+            "0003",
+            "Hunold",
+            "female",
+            "Advanced Mathematics",
+            "75"
+          ],
+          [
+            "0003",
+            "Hunold",
+            "female",
+            "english",
+            "82"
+          ],
+          [
+            "0003",
+            "Hunold",
+            "female",
+            "Database Principles and Applications",
+            "81"
+          ]
+        ],
+        "row_count": 3,
+        "statement": "SELECT * FROM v_stu_score LIMIT 3"
+      }
+    ]
+  },
+  {
+    "id": "s05",
+    "title": "4-4 teacher 禁止查看地址",
+    "sql": "SELECT s_name,address FROM student_info;",
+    "note": "有UPDATE(address)仍无SELECT(address)，因此字段访问失败。",
+    "user": "teacher",
+    "expected_error": 1143,
+    "actual_error": 1143,
+    "error_text": "ERROR 1143 (42000) at line 1: SELECT command denied to user 'teacher'@'localhost' for column 'address' in table 'student_info'",
+    "results": []
+  },
+  {
+    "id": "s06",
+    "title": "4-4 teacher 更新成绩",
+    "sql": "UPDATE grade SET score=score WHERE s_id='0001'; SELECT ROW_COUNT() AS changed_rows;",
+    "note": "UPDATE成功；赋值前后相同，所以changed_rows为0不表示权限失败，0001实际匹配5条。",
+    "user": "teacher",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "changed_rows"
+        ],
+        "rows": [
+          [
+            "0"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT ROW_COUNT() AS changed_rows"
+      }
+    ]
+  },
+  {
+    "id": "s07",
+    "title": "teacher 禁止删除学生",
+    "sql": "DELETE FROM student_info WHERE s_id='0001';",
+    "note": "没有DELETE权限，拒绝操作。",
+    "user": "teacher",
+    "expected_error": 1142,
+    "actual_error": 1142,
+    "error_text": "ERROR 1142 (42000) at line 1: DELETE command denied to user 'teacher'@'localhost' for table 'student_info'",
+    "results": []
+  },
+  {
+    "id": "s08",
+    "title": "teacher 更新地址字段验证",
+    "sql": "START TRANSACTION; UPDATE student_info SET address='LabTest' WHERE s_id='0001'; SELECT ROW_COUNT() AS changed_rows; ROLLBACK;",
+    "note": "按4-2字段级要求可UPDATE地址，但不能读地址；回滚恢复原值。此权限在最终最小授权阶段撤销。",
+    "user": "teacher",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "changed_rows"
+        ],
+        "rows": [
+          [
+            "1"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT ROW_COUNT() AS changed_rows "
+      }
+    ]
+  },
+  {
+    "id": "s09",
+    "title": "4-4 counselor 只能读视图",
+    "sql": "SELECT CURRENT_USER(),CURRENT_ROLE(); SELECT * FROM v_stu_score LIMIT 5;",
+    "note": "DEFINER视图只暴露指定列，辅导员没有基表权限仍可通过视图读取。",
+    "user": "counselor",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "CURRENT_USER()",
+          "CURRENT_ROLE()"
+        ],
+        "rows": [
+          [
+            "counselor@localhost",
+            "`r_counselor`@`%`"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT CURRENT_USER(),CURRENT_ROLE() "
+      },
+      {
+        "columns": [
+          "s_id",
+          "s_name",
+          "s_sex",
+          "c_name",
+          "score"
+        ],
+        "rows": [
+          [
+            "0003",
+            "Hunold",
+            "female",
+            "Advanced Mathematics",
+            "75"
+          ],
+          [
+            "0003",
+            "Hunold",
+            "female",
+            "english",
+            "82"
+          ],
+          [
+            "0003",
+            "Hunold",
+            "female",
+            "Database Principles and Applications",
+            "81"
+          ],
+          [
+            "0003",
+            "Hunold",
+            "female",
+            "C language programming",
+            "92"
+          ],
+          [
+            "0003",
+            "Hunold",
+            "female",
+            "Basics of Computer Applications",
+            "84"
+          ]
+        ],
+        "row_count": 5,
+        "statement": "SELECT * FROM v_stu_score LIMIT 5"
+      }
+    ]
+  },
+  {
+    "id": "s10",
+    "title": "4-4 counselor 禁止访问基表",
+    "sql": "SELECT * FROM student_info;",
+    "note": "没有基表SELECT，拒绝查询。",
+    "user": "counselor",
+    "expected_error": 1142,
+    "actual_error": 1142,
+    "error_text": "ERROR 1142 (42000) at line 1: SELECT command denied to user 'counselor'@'localhost' for table 'student_info'",
+    "results": []
+  },
+  {
+    "id": "s11",
+    "title": "4-4 admin_user 数据库内建删读写",
+    "sql": "SELECT CURRENT_USER(),CURRENT_ROLE(); CREATE TABLE temp_check(id INT); INSERT INTO temp_check VALUES(1); SELECT * FROM temp_check; UPDATE temp_check SET id=2; DELETE FROM temp_check WHERE id=2; DROP TABLE temp_check; SHOW GRANTS;",
+    "note": "只授studentsdb.*上的6项业务权限；临时建表、读写及删除成功，不授服务器级管理或GRANT OPTION。",
+    "user": "admin_user",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "CURRENT_USER()",
+          "CURRENT_ROLE()"
+        ],
+        "rows": [
+          [
+            "admin_user@localhost",
+            "`r_admin`@`%`"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT CURRENT_USER(),CURRENT_ROLE() "
+      },
+      {
+        "columns": [
+          "id"
+        ],
+        "rows": [
+          [
+            "1"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT * FROM temp_check "
+      },
+      {
+        "columns": [
+          "Grants for admin_user@localhost"
+        ],
+        "rows": [
+          [
+            "GRANT USAGE ON *.* TO `admin_user`@`localhost`"
+          ],
+          [
+            "GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, DROP ON `studentsdb`.* TO `admin_user`@`localhost`"
+          ],
+          [
+            "GRANT `r_admin`@`%` TO `admin_user`@`localhost`"
+          ]
+        ],
+        "row_count": 3,
+        "statement": "SHOW GRANTS"
+      }
+    ]
+  },
+  {
+    "id": "s12",
+    "title": "admin_user 禁止读取系统账号表",
+    "sql": "SELECT User,Host FROM mysql.user;",
+    "note": "数据库级权限不覆盖mysql系统库，验证服务器边界。",
+    "user": "admin_user",
+    "expected_error": 1142,
+    "actual_error": 1142,
+    "error_text": "ERROR 1142 (42000) at line 1: SELECT command denied to user 'admin_user'@'localhost' for table 'user'",
+    "results": []
+  },
+  {
+    "id": "s13",
+    "title": "intern 只能查看课程名称",
+    "sql": "SELECT CURRENT_USER(),CURRENT_ROLE(); SELECT c_name FROM curriculum;",
+    "note": "学生只读课程名称，不授成绩修改。",
+    "user": "intern",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "CURRENT_USER()",
+          "CURRENT_ROLE()"
+        ],
+        "rows": [
+          [
+            "intern@localhost",
+            "`r_intern`@`%`"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT CURRENT_USER(),CURRENT_ROLE() "
+      },
+      {
+        "columns": [
+          "c_name"
+        ],
+        "rows": [
+          [
+            "Basics of Computer Applications"
+          ],
+          [
+            "C language programming"
+          ],
+          [
+            "Database Principles and Applications"
+          ],
+          [
+            "english"
+          ],
+          [
+            "Advanced Mathematics"
+          ]
+        ],
+        "row_count": 5,
+        "statement": "SELECT c_name FROM curriculum"
+      }
+    ]
+  },
+  {
+    "id": "s14",
+    "title": "intern 禁止读取课程全字段",
+    "sql": "SELECT * FROM curriculum;",
+    "note": "字段级c_name权限不足以读取c_id和credit。",
+    "user": "intern",
+    "expected_error": 1143,
+    "actual_error": 1143,
+    "error_text": "ERROR 1143 (42000) at line 1: SELECT command denied to user 'intern'@'localhost' for column 'c_id' in table 'curriculum'",
+    "results": []
+  },
+  {
+    "id": "s15",
+    "title": "4-4 intern 禁止修改成绩",
+    "sql": "UPDATE grade SET score=0;",
+    "note": "没有grade UPDATE权限，全表修改被拒绝。",
+    "user": "intern",
+    "expected_error": 1142,
+    "actual_error": 1142,
+    "error_text": "ERROR 1142 (42000) at line 1: UPDATE command denied to user 'intern'@'localhost' for table 'grade'",
+    "results": []
+  },
+  {
+    "id": "s16",
+    "title": "4-5 创建friend并先检查转授权",
+    "sql": "CREATE USER 'friend'@'localhost' IDENTIFIED BY 'class_123'; SHOW GRANTS FOR 'intern'@'localhost' USING 'r_intern';",
+    "note": "当前intern角色只有SELECT(c_name)，无GRANT OPTION，先验证不能转授，再演示风险。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "Grants for intern@localhost"
+        ],
+        "rows": [
+          [
+            "GRANT USAGE ON *.* TO `intern`@`localhost`"
+          ],
+          [
+            "GRANT SELECT (`c_name`) ON `studentsdb`.`curriculum` TO `intern`@`localhost`"
+          ],
+          [
+            "GRANT `r_intern`@`%` TO `intern`@`localhost`"
+          ]
+        ],
+        "row_count": 3,
+        "statement": "SHOW GRANTS FOR 'intern'@'localhost' USING 'r_intern'"
+      }
+    ]
+  },
+  {
+    "id": "s17",
+    "title": "intern 无转授权权限的失败证据",
+    "sql": "GRANT SELECT(c_name) ON studentsdb.curriculum TO 'friend'@'localhost';",
+    "note": "无GRANT OPTION时不能把角色里的查询权限转授给friend。",
+    "user": "intern",
+    "expected_error": 1142,
+    "actual_error": 1142,
+    "error_text": "ERROR 1142 (42000) at line 1: GRANT command denied to user 'intern'@'localhost' for table 'curriculum'",
+    "results": []
+  },
+  {
+    "id": "s18",
+    "title": "4-5 撤销教师成绩更新",
+    "sql": "REVOKE UPDATE ON studentsdb.grade FROM 'r_teacher'; SHOW GRANTS FOR 'teacher'@'localhost' USING 'r_teacher';",
+    "note": "UPDATE来自角色，故需从角色撤销。对用户撤销并不存在的直接权限不能消除其角色权限。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "Grants for teacher@localhost"
+        ],
+        "rows": [
+          [
+            "GRANT USAGE ON *.* TO `teacher`@`localhost`"
+          ],
+          [
+            "GRANT SELECT (`c_id`, `s_id`, `score`) ON `studentsdb`.`grade` TO `teacher`@`localhost`"
+          ],
+          [
+            "GRANT SELECT (`s_id`, `s_name`), UPDATE (`address`) ON `studentsdb`.`student_info` TO `teacher`@`localhost`"
+          ],
+          [
+            "GRANT SELECT ON `studentsdb`.`v_stu_score` TO `teacher`@`localhost`"
+          ],
+          [
+            "GRANT `r_teacher`@`%` TO `teacher`@`localhost`"
+          ]
+        ],
+        "row_count": 5,
+        "statement": "SHOW GRANTS FOR 'teacher'@'localhost' USING 'r_teacher'"
+      }
+    ]
+  },
+  {
+    "id": "s19",
+    "title": "4-5 teacher 重新连接验证撤权",
+    "sql": "UPDATE grade SET score=score WHERE s_id='0001';",
+    "note": "新teacher连接中UPDATE失败，证明撤销生效。",
+    "user": "teacher",
+    "expected_error": 1142,
+    "actual_error": 1142,
+    "error_text": "ERROR 1142 (42000) at line 1: UPDATE command denied to user 'teacher'@'localhost' for table 'grade'",
+    "results": []
+  },
+  {
+    "id": "s20",
+    "title": "4-5 授予学生转授权能力",
+    "sql": "GRANT SELECT(c_name) ON studentsdb.curriculum TO 'intern'@'localhost' WITH GRANT OPTION; SHOW GRANTS FOR 'intern'@'localhost'; SELECT User,Table_name,Table_priv FROM mysql.tables_priv WHERE User='intern'; SELECT User,Table_name,Column_name,Column_priv FROM mysql.columns_priv WHERE User='intern';",
+    "note": "按任务单临时授直接字段权限及GRANT OPTION，仅用于演示转授权风险。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "Grants for intern@localhost"
+        ],
+        "rows": [
+          [
+            "GRANT USAGE ON *.* TO `intern`@`localhost`"
+          ],
+          [
+            "GRANT SELECT (`c_name`) ON `studentsdb`.`curriculum` TO `intern`@`localhost` WITH GRANT OPTION"
+          ],
+          [
+            "GRANT `r_intern`@`%` TO `intern`@`localhost`"
+          ]
+        ],
+        "row_count": 3,
+        "statement": "SHOW GRANTS FOR 'intern'@'localhost' "
+      },
+      {
+        "columns": [
+          "User",
+          "Table_name",
+          "Table_priv"
+        ],
+        "rows": [
+          [
+            "intern",
+            "curriculum",
+            "Grant"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT User,Table_name,Table_priv FROM mysql.tables_priv WHERE User='intern' "
+      },
+      {
+        "columns": [
+          "User",
+          "Table_name",
+          "Column_name",
+          "Column_priv"
+        ],
+        "rows": [
+          [
+            "intern",
+            "curriculum",
+            "c_name",
+            "Select"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT User,Table_name,Column_name,Column_priv FROM mysql.columns_priv WHERE User='intern'"
+      }
+    ]
+  },
+  {
+    "id": "s21",
+    "title": "4-5 intern 将课程查询权限转授friend",
+    "sql": "GRANT SELECT(c_name) ON studentsdb.curriculum TO 'friend'@'localhost'; SHOW GRANTS;",
+    "note": "本次转授成功，能力范围仍是c_name，不能扩大为全表SELECT。",
+    "user": "intern",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "Grants for intern@localhost"
+        ],
+        "rows": [
+          [
+            "GRANT USAGE ON *.* TO `intern`@`localhost`"
+          ],
+          [
+            "GRANT SELECT (`c_name`) ON `studentsdb`.`curriculum` TO `intern`@`localhost` WITH GRANT OPTION"
+          ],
+          [
+            "GRANT `r_intern`@`%` TO `intern`@`localhost`"
+          ]
+        ],
+        "row_count": 3,
+        "statement": "SHOW GRANTS"
+      }
+    ]
+  },
+  {
+    "id": "s22",
+    "title": "friend 新连接验证收到的权限",
+    "sql": "SELECT CURRENT_USER(); SELECT c_name FROM curriculum;",
+    "note": "friend可读5个课程名，演示下游授权带来的权限传播。",
+    "user": "friend",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "CURRENT_USER()"
+        ],
+        "rows": [
+          [
+            "friend@localhost"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT CURRENT_USER() "
+      },
+      {
+        "columns": [
+          "c_name"
+        ],
+        "rows": [
+          [
+            "Basics of Computer Applications"
+          ],
+          [
+            "C language programming"
+          ],
+          [
+            "Database Principles and Applications"
+          ],
+          [
+            "english"
+          ],
+          [
+            "Advanced Mathematics"
+          ]
+        ],
+        "row_count": 5,
+        "statement": "SELECT c_name FROM curriculum"
+      }
+    ]
+  },
+  {
+    "id": "s23",
+    "title": "安全收尾 收紧权限并查看残留授权",
+    "sql": "REVOKE GRANT OPTION ON studentsdb.curriculum FROM 'intern'@'localhost'; REVOKE SELECT(c_name) ON studentsdb.curriculum FROM 'intern'@'localhost'; SHOW GRANTS FOR 'friend'@'localhost'; REVOKE UPDATE(address) ON studentsdb.student_info FROM 'r_teacher'; SHOW GRANTS FOR 'teacher'@'localhost' USING 'r_teacher';",
+    "note": "撤回intern的直接权限不自动级联回收friend已获得的权限，必须单独清理friend。撤回教师地址修改，消除任务矩阵与操作要求的临时差异。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "Grants for friend@localhost"
+        ],
+        "rows": [
+          [
+            "GRANT USAGE ON *.* TO `friend`@`localhost`"
+          ],
+          [
+            "GRANT SELECT (`c_name`) ON `studentsdb`.`curriculum` TO `friend`@`localhost`"
+          ]
+        ],
+        "row_count": 2,
+        "statement": "SHOW GRANTS FOR 'friend'@'localhost' "
+      },
+      {
+        "columns": [
+          "Grants for teacher@localhost"
+        ],
+        "rows": [
+          [
+            "GRANT USAGE ON *.* TO `teacher`@`localhost`"
+          ],
+          [
+            "GRANT SELECT (`c_id`, `s_id`, `score`) ON `studentsdb`.`grade` TO `teacher`@`localhost`"
+          ],
+          [
+            "GRANT SELECT (`s_id`, `s_name`) ON `studentsdb`.`student_info` TO `teacher`@`localhost`"
+          ],
+          [
+            "GRANT SELECT ON `studentsdb`.`v_stu_score` TO `teacher`@`localhost`"
+          ],
+          [
+            "GRANT `r_teacher`@`%` TO `teacher`@`localhost`"
+          ]
+        ],
+        "row_count": 5,
+        "statement": "SHOW GRANTS FOR 'teacher'@'localhost' USING 'r_teacher'"
+      }
+    ]
+  },
+  {
+    "id": "s24",
+    "title": "4-5 撤销教师全部有效权限并删账号",
+    "sql": "REVOKE 'r_teacher' FROM 'teacher'@'localhost'; REVOKE ALL PRIVILEGES,GRANT OPTION FROM 'teacher'@'localhost'; SHOW GRANTS FOR 'teacher'@'localhost'; DROP USER 'teacher'@'localhost'; DROP ROLE 'r_teacher'; DROP USER 'friend'@'localhost'; SELECT User,Host FROM mysql.user WHERE User IN('teacher','friend');",
+    "note": "先撤角色再撤直接权限，SHOW GRANTS只剩USAGE，然后删除teacher。临时friend及教师角色清理；正式演示视图与其他岗位账号保留在隔离实例中供复查。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "Grants for teacher@localhost"
+        ],
+        "rows": [
+          [
+            "GRANT USAGE ON *.* TO `teacher`@`localhost`"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SHOW GRANTS FOR 'teacher'@'localhost' "
+      },
+      {
+        "columns": [],
+        "rows": [],
+        "row_count": 0,
+        "statement": "SELECT User,Host FROM mysql.user WHERE User IN('teacher','friend')"
+      }
+    ]
+  },
+  {
+    "id": "s25",
+    "title": "角色删除及最终数据核对",
+    "sql": "CREATE ROLE 'r_temp_demo'; DROP ROLE 'r_temp_demo'; SELECT 'students' AS object_name,COUNT(*) AS rows_count FROM student_info UNION ALL SELECT 'curriculum',COUNT(*) FROM curriculum UNION ALL SELECT 'grade',COUNT(*) FROM grade; SELECT * FROM grade WHERE s_id='0002' ORDER BY c_id; SELECT s_id,address FROM student_info WHERE s_id='0001'; SELECT User,Host FROM mysql.user WHERE User IN('teacher','friend','counselor','admin_user','intern') ORDER BY User;",
+    "note": "学生8、课程5、成绩15；0002成绩76/71/80/84/76。0001地址Roma未受验证事务影响。临时角色创建后删除，teacher与friend已不存在。",
+    "user": "root",
+    "expected_error": 0,
+    "actual_error": 0,
+    "error_text": "",
+    "results": [
+      {
+        "columns": [
+          "object_name",
+          "rows_count"
+        ],
+        "rows": [
+          [
+            "students",
+            "8"
+          ],
+          [
+            "curriculum",
+            "5"
+          ],
+          [
+            "grade",
+            "15"
+          ]
+        ],
+        "row_count": 3,
+        "statement": "SELECT 'students' AS object_name,COUNT(*) AS rows_count FROM student_info UNION ALL SELECT 'curriculum',COUNT(*) FROM curriculum UNION ALL SELECT 'grade',COUNT(*) FROM grade "
+      },
+      {
+        "columns": [
+          "s_id",
+          "c_id",
+          "score"
+        ],
+        "rows": [
+          [
+            "0002",
+            "0001",
+            "76"
+          ],
+          [
+            "0002",
+            "0002",
+            "71"
+          ],
+          [
+            "0002",
+            "0003",
+            "80"
+          ],
+          [
+            "0002",
+            "0004",
+            "84"
+          ],
+          [
+            "0002",
+            "0005",
+            "76"
+          ]
+        ],
+        "row_count": 5,
+        "statement": "SELECT * FROM grade WHERE s_id='0002' ORDER BY c_id "
+      },
+      {
+        "columns": [
+          "s_id",
+          "address"
+        ],
+        "rows": [
+          [
+            "0001",
+            "Roma"
+          ]
+        ],
+        "row_count": 1,
+        "statement": "SELECT s_id,address FROM student_info WHERE s_id='0001' "
+      },
+      {
+        "columns": [
+          "User",
+          "Host"
+        ],
+        "rows": [
+          [
+            "admin_user",
+            "localhost"
+          ],
+          [
+            "counselor",
+            "localhost"
+          ],
+          [
+            "intern",
+            "localhost"
+          ]
+        ],
+        "row_count": 3,
+        "statement": "SELECT User,Host FROM mysql.user WHERE User IN('teacher','friend','counselor','admin_user','intern') ORDER BY User"
+      }
+    ]
+  }
+]
