@@ -1,0 +1,8 @@
+USE studentsdb;
+CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `v_stu_score` AS select `s`.`s_id` AS `s_id`,`s`.`s_name` AS `s_name`,`s`.`s_sex` AS `s_sex`,`c`.`c_name` AS `c_name`,`g`.`score` AS `score` from ((`student_info` `s` join `grade` `g` on((`s`.`s_id` = `g`.`s_id`))) join `curriculum` `c` on((`g`.`c_id` = `c`.`c_id`)));
+
+CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `v_course_avg` AS select `c`.`c_id` AS `c_id`,`c`.`c_name` AS `c_name`,avg(`g`.`score`) AS `avg_score`,(case when (avg(`g`.`score`) >= 90) then '优秀' when (avg(`g`.`score`) >= 80) then '良好' else '需关注' end) AS `level_name` from (`curriculum` `c` left join `grade` `g` on((`c`.`c_id` = `g`.`c_id`))) group by `c`.`c_id`,`c`.`c_name`;
+
+CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `v_low_avg_course` AS select `v_course_avg`.`c_id` AS `c_id`,`v_course_avg`.`c_name` AS `c_name`,`v_course_avg`.`avg_score` AS `avg_score`,`v_course_avg`.`level_name` AS `level_name` from `v_course_avg` where (`v_course_avg`.`avg_score` < 80);
+
+CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `v_female_stu` AS select `student_info`.`s_id` AS `s_id`,`student_info`.`s_name` AS `s_name`,`student_info`.`s_sex` AS `s_sex`,`student_info`.`birthdate` AS `birthdate`,`student_info`.`address` AS `address` from `student_info` where (`student_info`.`s_sex` = 'female') WITH CASCADED CHECK OPTION;
