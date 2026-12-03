@@ -9,7 +9,7 @@ menu "Example Configuration"
         bool "IPV6"
         default n
         select EXAMPLE_CONNECT_IPV6
-    
+
     config ESP_WIFI_SSID
         string "WiFi SSID (SoftAP)"
         default "ESP32_Student"

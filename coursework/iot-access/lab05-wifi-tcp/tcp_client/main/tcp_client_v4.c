@@ -34,7 +34,7 @@ static const char *TAG = "example";
 
 void tcp_client(void)
 {
-    
+
     char host_ip[] = HOST_IP_ADDR;
     int addr_family = 0;
     int ip_protocol = 0;
