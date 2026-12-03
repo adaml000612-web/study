@@ -1,0 +1,72 @@
+[
+  {
+    "file": "00-资料包说明.md",
+    "bytes": 1944,
+    "sha256": "2f1c3b2a7d8a166a14fef3d1075f72ae653194a28d43b4d08f96138000b59819"
+  },
+  {
+    "file": "01-接线与硬件说明.md",
+    "bytes": 2269,
+    "sha256": "8f05a839b9826ae7afc2d7e322273b4cfc1b514b338a562c4087ad8ff6ea53d2"
+  },
+  {
+    "file": "02-上传与演示操作.md",
+    "bytes": 3162,
+    "sha256": "19d23f4beea721a59591ed22cb9d4cb216637cfda92efd52f5bbc3c13cf35877"
+  },
+  {
+    "file": "03-测试记录.csv",
+    "bytes": 1719,
+    "sha256": "7f5914c9a69609f9a1ac5e67fb913efc98672e2c9c87b749ac54b42f5de9eea3"
+  },
+  {
+    "file": "04-设计报告写作材料.md",
+    "bytes": 5575,
+    "sha256": "947fdf5acb28a6c3b535b9f67a8a4fb62f4f0253c2f06fbaa3723f137bb12c58"
+  },
+  {
+    "file": "05-验收差距与待补清单.md",
+    "bytes": 1708,
+    "sha256": "45edd1a9f7b74f530ca5a6efa006f94c521d4650b8c09bccdccb4aa87746d1b9"
+  },
+  {
+    "file": "原始任务书/课程设计任务书-题目一-智能盆栽环境灌溉控制系统.docx",
+    "bytes": 58234,
+    "sha256": "0fc6c0e8e32ae82f0eefd8d5db719a2fb891b35a9cda52c6a4989069f3c7b5bc"
+  },
+  {
+    "file": "源码/PlantFaultGuardV2/PlantFaultGuardV2.ino",
+    "bytes": 15792,
+    "sha256": "fd15626e2f604c0785dbd17dec236587d3d95b5f75010da9410b233e40e7c748"
+  },
+  {
+    "file": "源码/PlantFaultGuardV2/StatusGlyphs.h",
+    "bytes": 1415,
+    "sha256": "3b5101b49e152949baf7b6f4151cad9787e81aaa59c30ef4ddcc45ff421d5ec7"
+  },
+  {
+    "file": "证据/01-滤波整合阶段正常串口.png",
+    "bytes": 63621,
+    "sha256": "058baa08861d87e96eb196438caeeab4e3ca6d524d28d33a8eea9b7a4b772596"
+  },
+  {
+    "file": "证据/02-DHT读取失败触发保护.png",
+    "bytes": 314044,
+    "sha256": "ed1b26a212246b338300620f999bfba4ac1cc1c847003f8a1f183217387f8bd7"
+  },
+  {
+    "file": "证据/03-继电器单体切换程序.png",
+    "bytes": 51574,
+    "sha256": "71e458f73a2888565d7dadcde2dc01f90ffc5f67650e2fb3bd5b5ac84368b37d"
+  },
+  {
+    "file": "证据/证据说明.txt",
+    "bytes": 278,
+    "sha256": "8648cf73a992fe1451e2f3d39a2434b5e01d00ce626a1d68713809874972ea4a"
+  },
+  {
+    "file": "阅读版.html",
+    "bytes": 18236,
+    "sha256": "2530bd4f3ca9f6fa4446c57f05faf86242ceae5069155dde9c4fdc68ce66a56a"
+  }
+]
