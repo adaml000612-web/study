@@ -1,0 +1,54 @@
+[
+  {
+    "file": "使用说明.md",
+    "sha256": "859b3195ceaa21422028c321f2f574e16a1c208747b7e24a3197e65322f9a643"
+  },
+  {
+    "file": "打开查看插图与数据.html",
+    "sha256": "2f7e554b16ceb683a5d960f084c626198afcdeaa146fa65a7e08cebe82a62d6f"
+  },
+  {
+    "file": "图片/图1-系统框图.png",
+    "sha256": "1b01da4218b9a967d304c2aa0f04d3cae546229326c07a188242e0d7bc3c91e3"
+  },
+  {
+    "file": "图片/图1-系统框图.svg",
+    "sha256": "22b68db183babbc4df95f481199f7561731d925e6b1bf512f79ac1a7a7d4d374"
+  },
+  {
+    "file": "图片/图2-控制流程图.png",
+    "sha256": "629ff503eeee80659c13a9291b8286d407d845adc2a0830dd964d2e727036c30"
+  },
+  {
+    "file": "图片/图2-控制流程图.svg",
+    "sha256": "5c4e7fb8b4ebdb23e96d3d9b424372629eb4fce60d5ef600baf9e8d06b73f6c6"
+  },
+  {
+    "file": "图片/图4-完整接线图.png",
+    "sha256": "b2ad6b6bd980da1ebc98f3b914e5d91391a22411a47b2df7b41ea5a07efb9d2f"
+  },
+  {
+    "file": "图片/图4-完整接线图.svg",
+    "sha256": "f1bbc249e278ac74fca94749bb1c8f5d0f75778e2158fa1301da520eb28eec24"
+  },
+  {
+    "file": "数据来源截图/A-DHT恢复截图.png",
+    "sha256": "58dace0b92e7b573c087326b13463869413153609e11210facd9ba4c86e3dcd9"
+  },
+  {
+    "file": "数据来源截图/B-手握与空气探头截图.png",
+    "sha256": "0ae6a6c66a4fea828da7f530d39bbd5f62064bf89b0a91bf82874ba737ce24fb"
+  },
+  {
+    "file": "数据来源截图/C-整合有效读数截图.png",
+    "sha256": "058baa08861d87e96eb196438caeeab4e3ca6d524d28d33a8eea9b7a4b772596"
+  },
+  {
+    "file": "数据表/打开复制数据表.html",
+    "sha256": "3a57ce529d809caf418ff136f18af97b7e32ad6a3b46097f922af908263e58e1"
+  },
+  {
+    "file": "数据表/表5-表10-表11真实数据及说明.md",
+    "sha256": "383bb7430a4cef8bff062c068842f50e49e32c99c313a42c08fbb69593971dc6"
+  }
+]

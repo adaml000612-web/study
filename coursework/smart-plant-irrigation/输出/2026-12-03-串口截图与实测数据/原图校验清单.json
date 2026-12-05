@@ -1,0 +1,38 @@
+[
+  {
+    "file": "实测数据与截图说明.md",
+    "sha256": "0dc87d068826d3c490ba8151697b2272f1f88284ea1e953af6a81acaa10d9340"
+  },
+  {
+    "file": "打开查看全部截图.html",
+    "sha256": "3dd571b4cc3d9c353fc5a08d69dd5b83d8d6fccbeb2f70cfdba7639099879227"
+  },
+  {
+    "file": "原始截图\\01-UNO上传成功.png",
+    "sha256": "f85bc49cd9c6798885811f9e0d789a6fc4eb94b30f7d1998af4e4ac42fd8205c"
+  },
+  {
+    "file": "原始截图\\02-I2C扫描与DHT失败.png",
+    "sha256": "9cce2f78b441471532b7a5599e0b3c2ddbc7aeb70985b8de740136d95d7ea974"
+  },
+  {
+    "file": "原始截图\\03-DHT恢复与I2C扫描.png",
+    "sha256": "58dace0b92e7b573c087326b13463869413153609e11210facd9ba4c86e3dcd9"
+  },
+  {
+    "file": "原始截图\\04-空气与手握探头变化.png",
+    "sha256": "0ae6a6c66a4fea828da7f530d39bbd5f62064bf89b0a91bf82874ba737ce24fb"
+  },
+  {
+    "file": "原始截图\\05-继电器高低电平切换.png",
+    "sha256": "71e458f73a2888565d7dadcde2dc01f90ffc5f67650e2fb3bd5b5ac84368b37d"
+  },
+  {
+    "file": "原始截图\\06-整合滤波正常读数.png",
+    "sha256": "058baa08861d87e96eb196438caeeab4e3ca6d524d28d33a8eea9b7a4b772596"
+  },
+  {
+    "file": "原始截图\\07-DHT故障保护记录.png",
+    "sha256": "ed1b26a212246b338300620f999bfba4ac1cc1c847003f8a1f183217387f8bd7"
+  }
+]
